@@ -1,31 +1,29 @@
-.. _beaglebone_ai64:
+.. _beagley_ai:
 
-BeagleBone AI-64
-################
+BeagleY-AI
+##########
+
+.. _todo:: This whole document needs a detailed review
 
 Overview
 ********
-BeagleBone AI-64 is a computational platform powered by TI J721E SoC, which is
+BeagleY-AI is a computational platform powered by TI AM67A (J722S) SoC, which is
 targeted for automotive applications.
 
-.. figure:: assets/bbai_64.webp
+.. figure:: assets/byai.webp
    :align: center
    :width: 600px
-   :alt: BeagleBoard.org BeagleBone AI-64
+   :alt: BeagleBoard.org BeagleY-AI
 
 Hardware
 ********
-The BeagleBone AI-64 is powered by TI J721E SoC, which has three domains (Main,
-MCU, WKUP). This document gives overview of Zephyr running on Cortex R5 in the
+BeagleY-AI is powered by TI AM67A (J722S) SoC, which has two domains (Main,
+MCU). This document gives overview of Zephyr running on Cortex R5 in the
 Main domain.
 
 L1 Memory System
 ----------------
-* 32 KB instruction cache.
-* 32 KB data cache.
-* 32 KB TCMA (ATCM)
-* 16 KB TCMB0 (B0TCM)
-* 16 KB TCMB1 (B1TCM)
+TBD
 
 Region Address Translation
 --------------------------
@@ -59,13 +57,13 @@ The default configuration can be found in the defconfig file.
 Running Zephyr
 **************
 
-The J721E does not have a separate flash for the R5 cores. Because of this
-the A72 core has to load the program for the R5 cores to the right memory
+The AM67A does not have a separate flash for the R5 core. Because of this
+an A53 core has to load the program for the R5 core to the right memory
 address, set the PC and start the processor.
-This can be done from Linux on the A72 core via remoteproc.
+This can be done from Linux on the A53 core via remoteproc.
 
-This is the memory mapping from A72 to the memory usable by the R5. Note that
-the R5 cores always see their local ATCM at address 0x00000000 and their BTCM
+This is the memory mapping from A53 to the memory usable by the R5. Note that
+the R5 core always sees its local ATCM at address 0x00000000 and its BTCM
 at address 0x41010000.
 
 +------------+--------------+--------------+--------------+--------------+--------+
@@ -98,10 +96,10 @@ The example shows how to load an image on Cortex R5FSS0_CORE0 on J721e.
 
 Console
 -------
-The Zephyr on BeagleBone AI-64 J721E Cortex R5 uses UART 2 (Rx p8.22, Tx p8.34)
+The Zephyr on BeagleY-AI Cortex R5 uses UART 1 (HAT pins 8-TX, 10-RX)
 as console.
 
 References
 **********
-* `BeagleBone AI-64 Homepage <https://beagleboard.org/ai-64>`_
-* `J721E TRM <https://www.ti.com/lit/zip/spruil1>`_
+* `BeagleY-AI Homepage <https://beagley.ai>`_
+* `AM67A TRM <https://www.ti.com/lit/zip/TBD>`_
