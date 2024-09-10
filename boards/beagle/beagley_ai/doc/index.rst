@@ -23,12 +23,19 @@ Main domain.
 
 L1 Memory System
 ----------------
-TBD
+BeagleY-AI defaults to single-core mode for the R5 subsystem. Changes in that
+will impact the L1 memory system configuration.
+
+* 32KB instruction cache
+* 32KB data cache
+* 128KB tightly-coupled memory (TCM)
+  * 64KB TCMA
+  * 64KB TCMB
 
 Region Address Translation
 --------------------------
 The RAT module performs a region based address translation. It translates a
-32-bit input address into a 48-bit output address. Any input transaction that
+32-bit input address into a 36-bit output address. Any input transaction that
 starts inside of a programmed region will have its address translated, if the
 region is enabled.
 
@@ -41,7 +48,8 @@ IRQ and FIQ.
 
 Supported Features
 ******************
-The board configuration supports,
+The board configuration supports a console UART via the HAT header pins. Future
+versions will also support a console over RPmsg.
 
 +-----------+------------+-----------------------+
 | Interface | Controller | Driver/Component      |
@@ -54,6 +62,8 @@ Other hardwares features are currently not supported.
 
 The default configuration can be found in the defconfig file.
 
+Future configurations will add support for GPIO, I2C, SPI, etc.
+
 Running Zephyr
 **************
 
@@ -63,36 +73,40 @@ address, set the PC and start the processor.
 This can be done from Linux on the A53 core via remoteproc.
 
 This is the memory mapping from A53 to the memory usable by the R5. Note that
-the R5 core always sees its local ATCM at address 0x00000000 and its BTCM
-at address 0x41010000.
+the R5 core always sees its local TCMA at address 0x00000000 and its TCMB0
+at address 0x41010000. (TBD)
 
-+------------+--------------+--------------+--------------+--------------+--------+
-| Region     | R5FSS0 Core0 | R5FSS0 Core1 | R5FSS1 Core0 | R5FSS1 Core1 | Size   |
-+============+==============+==============+==============+==============+========+
-| ATCM       | 0x05c00000   | 0x05d00000   | 0x05e00000   | 0x05f00000   | 32KB   |
-+------------+--------------+--------------+--------------+--------------+--------+
-| BTCM       | 0x05c10000   | 0x05d10000   | 0x05e10000   | 0x05f00000   | 32KB   |
-+------------+--------------+--------------+--------------+--------------+--------+
-| DDR0       | 0xA2000000   | 0xA3000000   | 0xA4000000   | 0xA5000000   | 1MB    |
-+------------+--------------+--------------+--------------+--------------+--------+
-| DDR1       | 0xA2100000   | 0xA3000000   | 0xA4100000   | 0xA5000000   | 15MB   |
-+------------+--------------+--------------+--------------+--------------+--------+
+The A53 Linux configuration allocates a region in DDR that is shared with
+the R5. The amount of the allocation can be changed in the Linux device tree.
+Note that BeagleY-AI has 4GB of DDR.
+
++-------------------+---------------+--------------+--------+
+| Region            | A53 Main Addr | R5FSS Core0  | Size   |
++===================+===============+==============+========+
+| R5-TCMA           | 0x0078400000  | 0x0000000000 | 64KB   |
++-------------------+---------------+--------------+--------+
+| R5-TCMB           | 0x0078500000  | 0x0041010000 | 64KB   |
++-------------------+---------------+--------------+--------+
+| DDR Shared Region | 0x00a2000000  | 0x00A2000000 | 1MB    |
++-------------------+---------------+--------------+--------+
+
+.. todo:: validate the memory map on both R5 and A53
 
 Steps to run the image
 ----------------------
-The example shows how to load an image on Cortex R5FSS0_CORE0 on J721e.
+The example shows how to load an image on Cortex R5FSS_CORE0 on AM67A.
 
 | Copy Zephyr image to the /lib/firmware/ directory.
 | ``cp build/zephyr/zephyr.elf /lib/firmware/``
 |
 | Ensure the Core is not running.
-| ``echo stop > /sys/class/remoteproc/remoteproc18/state``
+| ``echo stop > /dev/remoteproc/TBD/state``
 |
 | Configuring the image name to the remoteproc module.
-| ``echo zephyr.elf > /sys/class/remoteproc/remoteproc18/firmware``
+| ``echo zephyr.elf > /dev/remoteproc/TBD/firmware``
 |
 | Once the image name is configured, send the start command.
-| ``echo start > /sys/class/remoteproc/remoteproc18/state``
+| ``echo start > /dev/remoteproc/TBD/state``
 
 Console
 -------
@@ -102,4 +116,7 @@ as console.
 References
 **********
 * `BeagleY-AI Homepage <https://beagley.ai>`_
-* `AM67A TRM <https://www.ti.com/lit/zip/TBD>`_
+* `AM67A TRM <https://www.ti.com/lit/zip/sprujb3>`_
+* `Pinout guide <https://pinout.beagley.ai/>`_
+* `Documentation <https://docs.beagleboard.org/latest/boards/beagley/ai>`_
+

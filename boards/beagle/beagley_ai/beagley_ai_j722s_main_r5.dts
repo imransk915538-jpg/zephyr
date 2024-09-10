@@ -5,6 +5,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/* TODO: in single-core mode, ATCM and BTCM should be 64KB - needs dtsi update and validation */
+
 /dts-v1/;
 
 #include <ti/j722s_r5_main.dtsi>
