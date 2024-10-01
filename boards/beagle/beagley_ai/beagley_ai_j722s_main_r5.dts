@@ -21,6 +21,8 @@
 		zephyr,sram = &ddr1;
 		zephyr,console = &uart1;
 		zephyr,shell-uart = &uart1;
+		zephyr,ipc = &ipc0;
+		zephyr,ipc_shm = &ddr0;
 	};
 
 	cpus {
@@ -32,6 +34,13 @@
 	ddr0: memory@a2000000 {
 		compatible = "mmio-sram";
 		reg = <0xa2000000 DT_SIZE_M(1)>;
+	};
+
+	ipc0: ipc {
+		compatible = "zephyr,mbox-ipm";
+		mboxes = <&mbox 0>, <&mbox 1>;
+		mbox-names = "tx", "rx";
+		status = "okay";
 	};
 
 	rsc_table: memory@a2100000 {
