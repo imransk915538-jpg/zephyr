@@ -3,10 +3,9 @@
 BeagleY-AI
 ##########
 
-.. _todo:: This whole document needs a detailed review
-
 Overview
 ********
+
 BeagleY-AI is a computational platform powered by TI AM67A (J722S) SoC, which is
 targeted for automotive applications.
 
@@ -18,8 +17,7 @@ targeted for automotive applications.
 Hardware
 ********
 BeagleY-AI is powered by TI AM67A (J722S) SoC, which has two domains (Main,
-MCU). This document gives overview of Zephyr running on Cortex R5 in the
-Main domain.
+MCU). This document gives overview of Zephyr running on both Cortex R5.
 
 L1 Memory System
 ----------------
@@ -28,9 +26,9 @@ will impact the L1 memory system configuration.
 
 * 32KB instruction cache
 * 32KB data cache
-* 128KB tightly-coupled memory (TCM)
-  * 64KB TCMA
-  * 64KB TCMB
+* 64KB tightly-coupled memory (TCM)
+  * 32KB TCMA
+  * 32KB TCMB
 
 Region Address Translation
 --------------------------
@@ -81,36 +79,59 @@ the R5. The amount of the allocation can be changed in the Linux device tree.
 Note that BeagleY-AI has 4GB of DDR.
 
 +-------------------+---------------+--------------+--------+
-| Region            | A53 Main Addr | R5FSS Core0  | Size   |
+| Region            | A53 Main Addr | MAIN R5F     | Size   |
 +===================+===============+==============+========+
-| R5-TCMA           | 0x0078400000  | 0x0000000000 | 64KB   |
+| ATCM              | 0x0078400000  | 0x0000000000 | 32KB   |
 +-------------------+---------------+--------------+--------+
-| R5-TCMB           | 0x0078500000  | 0x0041010000 | 64KB   |
+| BTCM              | 0x0078500000  | 0x0041010000 | 32KB   |
 +-------------------+---------------+--------------+--------+
-| DDR Shared Region | 0x00a2000000  | 0x00A2000000 | 1MB    |
+| DDR Shared Region | 0x00A2000000  | 0x00A2000000 | 16MB   |
 +-------------------+---------------+--------------+--------+
 
-.. todo:: validate the memory map on both R5 and A53
++-------------------+---------------+--------------+--------+
+| Region            | A53 Main Addr | MCU R5F      | Size   |
++===================+===============+==============+========+
+| ATCM              | 0x0079000000  | 0x0000000000 | 32KB   |
++-------------------+---------------+--------------+--------+
+| BTCM              | 0x0079020000  | 0x0041010000 | 32KB   |
++-------------------+---------------+--------------+--------+
+| DDR Shared Region | 0x00A1000000  | 0x00A1000000 | 16MB   |
++-------------------+---------------+--------------+--------+
 
 Steps to run the image
 ----------------------
-The example shows how to load an image on Cortex R5FSS_CORE0 on AM67A.
+Here is an example for the :zephyr:code-sample:`hello_world` application
+targeting the MAIN domain Cortex R5F on BeagleY-AI:
+
+.. zephyr-app-commands::
+   :zephyr-app: samples/hello_world
+   :board: beagley_ai/j722s/main_r5f0_0
+   :goals: build
+
+For the MCU domain Cortex R5F on BeagleY-AI:
+
+.. zephyr-app-commands::
+   :zephyr-app: samples/hello_world
+   :board: beagley_ai/j722s/mcu_r5f0_0
+   :goals: build
+
+To load the image:
 
 | Copy Zephyr image to the /lib/firmware/ directory.
 | ``cp build/zephyr/zephyr.elf /lib/firmware/``
 |
 | Ensure the Core is not running.
-| ``echo stop > /dev/remoteproc/TBD/state``
+| ``echo stop > /dev/remoteproc/am67a-{main,mcu}-r5f0_0/state``
 |
 | Configuring the image name to the remoteproc module.
-| ``echo zephyr.elf > /dev/remoteproc/TBD/firmware``
+| ``echo zephyr.elf > /dev/remoteproc/am67a-{main,mcu}-r5f0_0/firmware``
 |
 | Once the image name is configured, send the start command.
-| ``echo start > /dev/remoteproc/TBD/state``
+| ``echo start > /dev/remoteproc/am67a-{main,mcu}-r5f0_0/state``
 
 Console
 -------
-The Zephyr on BeagleY-AI Cortex R5 uses UART 1 (HAT pins 8-TX, 10-RX)
+The Zephyr on BeagleY-AI Cortex-R5F uses UART 1 (HAT pins 8-TX, 10-RX)
 as console.
 
 References
@@ -119,4 +140,3 @@ References
 * `AM67A TRM <https://www.ti.com/lit/zip/sprujb3>`_
 * `Pinout guide <https://pinout.beagley.ai/>`_
 * `Documentation <https://docs.beagleboard.org/latest/boards/beagley/ai>`_
-
