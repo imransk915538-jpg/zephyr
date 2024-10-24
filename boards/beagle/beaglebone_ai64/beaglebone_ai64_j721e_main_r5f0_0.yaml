@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-identifier: beaglebone_ai64/j721e/main/r5f0_0
+identifier: beaglebone_ai64/j721e/main_r5f0_0
 name: BeagleBone-AI64 R5
 type: mcu
 arch: arm

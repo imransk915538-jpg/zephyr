@@ -29,6 +29,12 @@ board:
 - Two push-buttons: USER and RESET
 - USB Type-C |reg| connector for the ST-LINK
 
+.. image:: img/nucleo_u083rc.jpg
+   :align: center
+   :alt: Nucleo U083RC
+
+More information about the board can be found at the `NUCLEO_U083RC website`_.
+
 Hardware
 ********
 
@@ -145,6 +151,8 @@ The Zephyr nucleo_u083rc board configuration supports the following hardware fea
 +-----------+------------+-------------------------------------+
 | UART      | on-chip    | serial port-polling;                |
 |           |            | serial port-interrupt               |
++-----------+------------+-------------------------------------+
+| ADC       | on-chip    | adc                                 |
 +-----------+------------+-------------------------------------+
 | DAC       | on-chip    | DAC Controller                      |
 +-----------+------------+-------------------------------------+

@@ -5,6 +5,7 @@
  */
 
 #include <zephyr/sys/byteorder.h>
+#include <zephyr/sys/slist.h>
 #include <zephyr/sys/util.h>
 
 #include "util/mem.h"
@@ -28,14 +29,27 @@
 #include "lll_scan_aux.h"
 #include "lll/lll_df_types.h"
 #include "lll_conn.h"
+#include "lll_conn_iso.h"
 #include "lll_sync.h"
 #include "lll_sync_iso.h"
+#include "lll/lll_adv_types.h"
+#include "lll_adv.h"
+#include "lll/lll_adv_pdu.h"
 
+#include "ll_sw/ull_tx_queue.h"
+
+#include "isoal.h"
 #include "ull_scan_types.h"
+#include "ull_conn_types.h"
+#include "ull_iso_types.h"
+#include "ull_conn_iso_types.h"
 #include "ull_sync_types.h"
+#include "ull_adv_types.h"
+#include "ull_adv_internal.h"
 
 #include "ull_internal.h"
 #include "ull_scan_internal.h"
+#include "ull_conn_internal.h"
 #include "ull_sync_internal.h"
 #include "ull_sync_iso_internal.h"
 #include "ull_df_internal.h"
@@ -128,6 +142,7 @@ void ull_scan_aux_setup(memq_link_t *link, struct node_rx_pdu *rx)
 	uint8_t data_len;
 	uint8_t hdr_len;
 	uint32_t pdu_us;
+	uint8_t phy_aux;
 	uint8_t *ptr;
 	uint8_t phy;
 
@@ -360,13 +375,12 @@ void ull_scan_aux_setup(memq_link_t *link, struct node_rx_pdu *rx)
 
 	h = (void *)p->ext_hdr_adv_data;
 
-	/* Regard PDU as invalid if a RFU field is set, we do not know the
-	 * size of this future field, hence will cause incorrect calculation of
-	 * offset to ACAD field.
+	/* Note: The extended header contains a RFU flag that could potentially cause incorrect
+	 * calculation of offset to ACAD field if it gets used to add a new header field; However,
+	 * from discussion in BT errata ES-8080 it seems clear that BT SIG is aware that the RFU
+	 * bit can not be used to add a new field since existing implementations will not be able
+	 * to calculate the start of ACAD in that case
 	 */
-	if (h->rfu) {
-		goto ull_scan_aux_rx_flush;
-	}
 
 	ptr = h->data;
 
@@ -377,10 +391,10 @@ void ull_scan_aux_setup(memq_link_t *link, struct node_rx_pdu *rx)
 		if (sync && (scan->periodic.state != LL_SYNC_STATE_CREATED)) {
 			/* Check address and update internal state */
 #if defined(CONFIG_BT_CTLR_PRIVACY)
-			ull_sync_setup_addr_check(scan, pdu->tx_addr, ptr,
+			ull_sync_setup_addr_check(sync, scan, pdu->tx_addr, ptr,
 						  ftr->rl_idx);
 #else /* !CONFIG_BT_CTLR_PRIVACY */
-			ull_sync_setup_addr_check(scan, pdu->tx_addr, ptr, 0U);
+			ull_sync_setup_addr_check(sync, scan, pdu->tx_addr, ptr, 0U);
 #endif /* !CONFIG_BT_CTLR_PRIVACY */
 
 		}
@@ -420,7 +434,7 @@ void ull_scan_aux_setup(memq_link_t *link, struct node_rx_pdu *rx)
 		 * Periodic Advertiser List or with the explicitly supplied.
 		 */
 		if (IS_ENABLED(CONFIG_BT_CTLR_SYNC_PERIODIC) && aux && sync && adi &&
-		    ull_sync_setup_sid_match(scan, PDU_ADV_ADI_SID_GET(adi))) {
+		    ull_sync_setup_sid_match(sync, scan, PDU_ADV_ADI_SID_GET(adi))) {
 			ull_sync_setup(scan, aux, rx, si);
 		}
 	}
@@ -526,6 +540,53 @@ void ull_scan_aux_setup(memq_link_t *link, struct node_rx_pdu *rx)
 	pdu_us = PDU_AC_US(pdu->len, phy, ftr->phy_flags);
 	if (unlikely(!AUX_OFFSET_IS_VALID(aux_offset_us, window_size_us, pdu_us))) {
 		goto ull_scan_aux_rx_flush;
+	}
+
+	/* CA field contains the clock accuracy of the advertiser;
+	 * 0 - 51 ppm to 500 ppm
+	 * 1 - 0 ppm to 50 ppm
+	 */
+	if (aux_ptr->ca) {
+		window_widening_us = SCA_DRIFT_50_PPM_US(aux_offset_us);
+	} else {
+		window_widening_us = SCA_DRIFT_500_PPM_US(aux_offset_us);
+	}
+
+	phy_aux = BIT(PDU_ADV_AUX_PTR_PHY_GET(aux_ptr));
+	ready_delay_us = lll_radio_rx_ready_delay_get(phy_aux, PHY_FLAGS_S8);
+
+	/* Calculate the aux offset from start of the scan window */
+	aux_offset_us += ftr->radio_end_us;
+	aux_offset_us -= pdu_us;
+	aux_offset_us -= EVENT_TICKER_RES_MARGIN_US;
+	aux_offset_us -= EVENT_JITTER_US;
+	aux_offset_us -= ready_delay_us;
+	aux_offset_us -= window_widening_us;
+
+	ticks_aux_offset = HAL_TICKER_US_TO_TICKS(aux_offset_us);
+
+	/* Check if too late to ULL schedule an auxiliary PDU reception */
+	if (!ftr->aux_lll_sched) {
+		uint32_t ticks_at_expire;
+		uint32_t overhead_us;
+		uint32_t ticks_now;
+		uint32_t diff;
+
+		/* CPU execution overhead to setup the radio for reception plus the
+		 * minimum prepare tick offset. And allow one additional event in
+		 * between as overhead (say, an advertising event in between got closed
+		 * when reception for auxiliary PDU is being setup).
+		 */
+		overhead_us = (EVENT_OVERHEAD_END_US + EVENT_OVERHEAD_START_US +
+			       HAL_TICKER_TICKS_TO_US(HAL_TICKER_CNTR_CMP_OFFSET_MIN)) << 1;
+
+		ticks_now = ticker_ticks_now_get();
+		ticks_at_expire = ftr->ticks_anchor + ticks_aux_offset -
+				  HAL_TICKER_US_TO_TICKS(overhead_us);
+		diff = ticker_ticks_diff_get(ticks_now, ticks_at_expire);
+		if ((diff & BIT(HAL_TICKER_CNTR_MSBIT)) == 0U) {
+			goto ull_scan_aux_rx_flush;
+		}
 	}
 
 	if (!aux) {
@@ -637,7 +698,7 @@ void ull_scan_aux_setup(memq_link_t *link, struct node_rx_pdu *rx)
 	/* Initialize the channel index and PHY for the Auxiliary PDU reception.
 	 */
 	lll_aux->chan = aux_ptr->chan_idx;
-	lll_aux->phy = BIT(PDU_ADV_AUX_PTR_PHY_GET(aux_ptr));
+	lll_aux->phy = phy_aux;
 
 	/* See if this was already scheduled from LLL. If so, store aux context
 	 * in global scan struct so we can pick it when scanned node is received
@@ -645,6 +706,9 @@ void ull_scan_aux_setup(memq_link_t *link, struct node_rx_pdu *rx)
 	 */
 	if (ftr->aux_lll_sched) {
 		if (IS_ENABLED(CONFIG_BT_CTLR_SYNC_PERIODIC) && sync_lll) {
+			/* Associate Sync context with the Aux context so that
+			 * it can continue reception in LLL scheduling.
+			 */
 			sync_lll->lll_aux = lll_aux;
 
 			/* AUX_ADV_IND/AUX_CHAIN_IND PDU reception is being
@@ -661,8 +725,8 @@ void ull_scan_aux_setup(memq_link_t *link, struct node_rx_pdu *rx)
 			 */
 			LL_ASSERT(!lll->lll_aux || (lll->lll_aux == lll_aux));
 
-			/* scan context get the aux context so that it can
-			 * continue reception in LLL scheduling.
+			/* Associate Scan context with the Aux context so that
+			 * it can continue reception in LLL scheduling.
 			 */
 			lll->lll_aux = lll_aux;
 
@@ -688,11 +752,6 @@ void ull_scan_aux_setup(memq_link_t *link, struct node_rx_pdu *rx)
 		if (unlikely(scan->is_stop)) {
 			goto ull_scan_aux_rx_flush;
 		}
-
-		/* Remove auxiliary context association with scan context so
-		 * that LLL can differentiate it to being ULL scheduling.
-		 */
-		lll->lll_aux = NULL;
 	} else {
 		struct ll_sync_set *sync_set;
 
@@ -705,7 +764,13 @@ void ull_scan_aux_setup(memq_link_t *link, struct node_rx_pdu *rx)
 			goto ull_scan_aux_rx_flush;
 		}
 
-		/* Associate the auxiliary context with sync context */
+		/* Associate the auxiliary context with sync context, we do this
+		 * for ULL scheduling also in constrast to how extended
+		 * advertising only associates when LLL scheduling is used.
+		 * Each Periodic Advertising chain is received by unique sync
+		 * context, hence LLL and ULL scheduling is always associated
+		 * with same unique sync context.
+		 */
 		sync_lll->lll_aux = lll_aux;
 
 		/* Backup the node rx to be dispatch on successfully ULL
@@ -713,31 +778,6 @@ void ull_scan_aux_setup(memq_link_t *link, struct node_rx_pdu *rx)
 		 */
 		aux->rx_head = rx;
 	}
-
-	/* CA field contains the clock accuracy of the advertiser;
-	 * 0 - 51 ppm to 500 ppm
-	 * 1 - 0 ppm to 50 ppm
-	 */
-	if (aux_ptr->ca) {
-		window_widening_us = SCA_DRIFT_50_PPM_US(aux_offset_us);
-	} else {
-		window_widening_us = SCA_DRIFT_500_PPM_US(aux_offset_us);
-	}
-
-	lll_aux->window_size_us = window_size_us;
-	lll_aux->window_size_us += ((EVENT_TICKER_RES_MARGIN_US + EVENT_JITTER_US +
-				     window_widening_us) << 1);
-
-	ready_delay_us = lll_radio_rx_ready_delay_get(lll_aux->phy,
-						      PHY_FLAGS_S8);
-
-	/* Calculate the aux offset from start of the scan window */
-	aux_offset_us += ftr->radio_end_us;
-	aux_offset_us -= pdu_us;
-	aux_offset_us -= EVENT_TICKER_RES_MARGIN_US;
-	aux_offset_us -= EVENT_JITTER_US;
-	aux_offset_us -= ready_delay_us;
-	aux_offset_us -= window_widening_us;
 
 	/* TODO: active_to_start feature port */
 	aux->ull.ticks_active_to_start = 0;
@@ -759,7 +799,10 @@ void ull_scan_aux_setup(memq_link_t *link, struct node_rx_pdu *rx)
 	}
 	ticks_slot_offset += HAL_TICKER_US_TO_TICKS(EVENT_OVERHEAD_START_US);
 
-	ticks_aux_offset = HAL_TICKER_US_TO_TICKS(aux_offset_us);
+	/* Initialize the window size for the Auxiliary PDU reception. */
+	lll_aux->window_size_us = window_size_us;
+	lll_aux->window_size_us += ((EVENT_TICKER_RES_MARGIN_US + EVENT_JITTER_US +
+				     window_widening_us) << 1);
 
 #if (CONFIG_BT_CTLR_ULL_HIGH_PRIO == CONFIG_BT_CTLR_ULL_LOW_PRIO)
 	/* disable ticker job, in order to chain yield and start to reduce
@@ -1280,19 +1323,9 @@ static void flush(void *param)
 	scan = HDR_LLL2ULL(lll);
 	scan = ull_scan_is_valid_get(scan);
 	if (!IS_ENABLED(CONFIG_BT_CTLR_SYNC_PERIODIC) || scan) {
-		lll->lll_aux = NULL;
 #if defined(CONFIG_BT_CTLR_JIT_SCHEDULING)
 		lll->scan_aux_score = aux->lll.hdr.score;
 #endif /* CONFIG_BT_CTLR_JIT_SCHEDULING */
-	} else {
-		struct lll_sync *sync_lll;
-		struct ll_sync_set *sync;
-
-		sync_lll = aux->parent;
-		sync = HDR_LLL2ULL(sync_lll);
-
-		LL_ASSERT(sync->is_stop || sync_lll->lll_aux);
-		sync_lll->lll_aux = NULL;
 	}
 
 	aux_release(aux);

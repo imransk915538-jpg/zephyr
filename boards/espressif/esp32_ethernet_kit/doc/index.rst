@@ -13,7 +13,7 @@ over Ethernet (PoE).
 
 .. _get-started-esp32-ethernet-kit-v1.2-overview:
 
-.. figure:: img/esp32-ethernet-kit-v1.2-overview.jpg
+.. figure:: img/esp32_ethernet_kit.jpg
     :align: center
     :alt: ESP32-Ethernet-Kit V1.2
     :figclass: align-center
@@ -614,6 +614,8 @@ during board initialization (board_init.c)
 
 References
 **********
+
+.. target-notes::
 
 .. _`ESP32-Ethernet-Kit V1.2 Ethernet Board (A) Schematic`: https://dl.espressif.com/dl/schematics/SCH_ESP32-Ethernet-Kit_A_V1.2_20200528.pdf
 .. _`ESP32-WROVER-E Datasheet`: https://www.espressif.com/sites/default/files/documentation/esp32-wrover-e_esp32-wrover-ie_datasheet_en.pdf

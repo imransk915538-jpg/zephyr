@@ -9,15 +9,15 @@
 /dts-v1/;
 
 #include <ti/j721e_main_r5.dtsi>
-#include <zephyr/dt-bindings/pinctrl/ti-k3-pinctrl.h>
+#include "beaglebone_ai64_j721e_main_r5f0_0-pinctrl.dtsi"
 #include <freq.h>
 
 / {
-	model = "BeagleBone-AI64";
+	model = "BeagleBoard.org BeagleBone AI-64";
 	compatible = "beagle,beaglebone-ai64";
 
 	chosen {
-		zephyr,sram = &ddr1;
+		zephyr,sram = &atcm;
 		zephyr,console = &uart2;
 	};
 
@@ -54,16 +54,4 @@
 
 &systick_timer {
 	status = "okay";
-};
-
-&pinctrl {
-	uart2_tx_default: uart2_tx_default {
-		/* 0x1c is address of padconfig register of p8.34 and 14 is mux mode */
-		pinmux = <K3_PINMUX(0x1c, PIN_OUTPUT, MUX_MODE_14)>;
-	};
-
-	uart2_rx_default: uart2_rx_default {
-		/* 0x14 is address of padconfig register of p8.22 and 14 is mux mode */
-		pinmux = <K3_PINMUX(0x14, PIN_INPUT, MUX_MODE_14)>;
-	};
 };

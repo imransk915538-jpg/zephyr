@@ -91,15 +91,23 @@ locations or sizes, you must also update for the same on the A72 software.
 | DDR1       | 0xA2100000   | 0xA3000000   | 0xA4100000   | 0xA5000000   | 15MB   |
 +------------+--------------+--------------+--------------+--------------+--------+
 
-Steps to run the image
-----------------------
+Steps to build and run an image
+-------------------------------
 
-The example shows how to load an image on Cortex R5FSS0_CORE0 on J721e.
+Here is an example for the :zephyr:code-sample:`hello_world` application
+targeting one of the Cortex R5F on BeagleBone AI-64:
+
+.. zephyr-app-commands::
+   :zephyr-app: samples/hello_world
+   :board: beaglebone_ai64/j721e/main_r5f0_0
+   :goals: build
+
+To load the image:
 
 | Copy Zephyr image to the /lib/firmware/ directory.
 | ``cp build/zephyr/zephyr.elf /lib/firmware/``
 |
-| Ensure the Core is not running.
+| Ensure the core is not running.
 | ``echo stop > /dev/remoteproc/j7-main-r5f0_0/state``
 |
 | Configuring the image name to the remoteproc module.
@@ -111,7 +119,7 @@ The example shows how to load an image on Cortex R5FSS0_CORE0 on J721e.
 Console
 -------
 
-The Zephyr on BeagleBone AI-64 J721E Cortex R5 uses UART 2 (Rx p8.22, Tx p8.34)
+Zephyr on BeagleBone AI-64 J721E Cortex R5 uses UART 2 (Rx p8.22, Tx p8.34)
 as console.
 
 References
