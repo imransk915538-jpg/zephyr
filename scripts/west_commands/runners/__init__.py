@@ -51,6 +51,7 @@ _names = [
     'probe_rs',
     'pyocd',
     'qemu',
+    'remoteproc',
     'renode',
     'renode-robot',
     'silabs_commander',
