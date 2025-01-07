@@ -1,1 +1,6 @@
+if(CONFIG_BOARD_BEAGLEY_AI_J722S_MAIN_R5F0_0)
+    set(REMOTEPROC_DIR_DEFAULT "/dev/remoteproc/j7-main-r5f0_0")
+elseif(CONFIG_BOARD_BEAGLEY_AI_J722S_MCU_R5F0_0)
+    set(REMOTEPROC_DIR_DEFAULT "/dev/remoteproc/j7-mcu-r5f0_0")
+endif()
 include(${ZEPHYR_BASE}/boards/common/remoteproc.board.cmake)
