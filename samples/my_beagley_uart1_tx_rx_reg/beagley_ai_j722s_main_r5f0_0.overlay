@@ -1,0 +1,7 @@
+/ {
+    chosen {
+        zephyr,console = &uart6;
+        zephyr,shell-uart = &uart6;
+    };
+};
+

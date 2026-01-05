@@ -1,0 +1,19 @@
+ / {
+    chosen {
+        zephyr,bt-hci = &bt_hci_uart;
+	zephyr,console=<0>;
+	zephyr,shell-uart=<0>;
+    };
+};
+ 
+ 
+ 
+&uart1 {
+    status = "okay";
+    current-speed = <115200>;
+    bt_hci_uart: bt_hci_uart {
+        compatible = "zephyr,bt-hci-uart";
+        status = "okay";
+    };
+};
+

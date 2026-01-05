@@ -591,6 +591,13 @@ static int uart_ns16550_configure(const struct device *dev,
 
 #ifdef CONFIG_UART_INTERRUPT_DRIVEN
 	dev_data->iir_cache = 0U;
+#if 0 
+/* ===== TEST ONLY KICK ===== */
+		uint8_t dummy = 0x00;
+		ns16550_outbyte(dev_cfg, THR(dev), dummy);
+
+		/* ========================== */
+#endif 
 #endif
 
 #if UART_NS16550_DLF_ENABLED
@@ -883,6 +890,7 @@ static int uart_ns16550_init(const struct device *dev)
 
 #ifdef CONFIG_UART_INTERRUPT_DRIVEN
 	dev_cfg->irq_config_func(dev);
+	//uart_fifo_fill(dev,(uint8_t *)'a',1);
 #endif
 
 	return 0;
@@ -1054,7 +1062,17 @@ static void uart_ns16550_irq_tx_enable(const struct device *dev)
 
 #ifdef CONFIG_UART_NS16550_WA_TX_FIFO_EMPTY_INTERRUPT
 	if (ns16550_inbyte(dev_cfg, LSR(dev)) & LSR_THRE) {
+
+
 		k_spin_unlock(&data->lock, key);
+#if 1
+
+/* ===== TEST ONLY KICK ===== */
+		uint8_t dummy = 0x00;
+		ns16550_outbyte(dev_cfg, THR(dev), dummy);
+
+		/* ========================== */
+#endif
 		/*
 		 * The TX FIFO ready interrupt will be triggered if only if
 		 * when the pre-state is not empty. Thus, if the pre-state is
@@ -1064,6 +1082,7 @@ static void uart_ns16550_irq_tx_enable(const struct device *dev)
 		int irq_lock_key = arch_irq_lock();
 
 		if (data->cb && (ns16550_inbyte(dev_cfg, LSR(dev)) & LSR_THRE)) {
+//if (data->cb && data->tx_irq_enabled && (ns16550_inbyte(dev_cfg, LSR(dev)) & LSR_THRE)) {
 			data->sw_tx_irq = 1; /**< set tx ready */
 			data->cb(dev, data->cb_data);
 		}

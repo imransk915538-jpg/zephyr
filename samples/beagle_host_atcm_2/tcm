@@ -1,0 +1,12 @@
+/* Linker fragment to place .tcm_data into ATCM region */
+SECTIONS
+{
+    .tcm_data :
+    {
+        . = ALIGN(4);
+        KEEP(*(.tcm_data))
+        KEEP(*(.tcm_data.*))
+        . = ALIGN(4);
+    } > ATCM
+}
+
